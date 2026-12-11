@@ -124,6 +124,24 @@ cd sis-backend
 
 ### 3. Configure the Database
 
+The default development setup uses an in-memory H2 database, so the backend starts
+without a separate database installation:
+
+```text
+jdbc:h2:mem:sisdb
+```
+
+For MySQL, set environment variables before starting the backend:
+
+```powershell
+$env:DB_DRIVER='com.mysql.cj.jdbc.Driver'
+$env:DB_URL='jdbc:mysql://localhost:3306/sis_db'
+$env:DB_USER='root'
+$env:DB_PASS='your_password'
+```
+
+Then create the database if it does not exist:
+
 Create a MySQL database:
 
 ```sql

@@ -7,9 +7,12 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
-
+import lombok.Getter;
+import lombok.Setter;
 
 @Document (collection="ranking_records")
+@Getter
+@Setter
 public class RankingRecord {
     @Id 
     private String id;
