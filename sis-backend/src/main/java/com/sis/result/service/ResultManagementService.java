@@ -30,6 +30,9 @@ import java.util.*;
 
 @Service
 public class ResultManagementService {
+    private static final String METADATA_PREFIX = "SUBJECT_ID=";
+    private static final int TEMPLATE_DATA_ROWS = 500;
+
     private final ResultUploadRepository uploads;
     private final ResultSubmissionRepository submissions;
     private final ResultApprovalRepository approvals;
@@ -54,11 +57,45 @@ public class ResultManagementService {
     public byte[] template(Long subjectId, Long semesterId) {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Marks");
-            Row header = sheet.createRow(0);
             String[] headers = {"Registration No", "Student Name", "Attendance Status",
-                    "Continuous Assessment", "Final Exam", "Student ID", "Total"};
-            for (int i = 0; i < headers.length; i++) header.createCell(i).setCellValue(headers[i]);
-            sheet.createRow(1).createCell(0).setCellValue("SUBJECT_ID=" + subjectId + ";SEMESTER_ID=" + semesterId);
+                    "Continuous Assessment", "Final Exam", "Student ID"};
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font bold = workbook.createFont();
+            bold.setBold(true);
+            headerStyle.setFont(bold);
+            headerStyle.setLocked(true);
+
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = header.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+                sheet.setColumnWidth(i, 22 * 256);
+            }
+
+            // Hidden, locked metadata row so the upload can be matched to its subject/semester.
+            Row meta = sheet.createRow(1);
+            meta.createCell(0).setCellValue(METADATA_PREFIX + subjectId + ";SEMESTER_ID=" + semesterId);
+            meta.setZeroHeight(true);
+
+            // Sheet protection locks every cell by default, so the data entry area must be
+            // explicitly unlocked or lecturers cannot type marks into the template.
+            CellStyle editable = workbook.createCellStyle();
+            editable.setLocked(false);
+            for (int r = 2; r < 2 + TEMPLATE_DATA_ROWS; r++) {
+                Row row = sheet.createRow(r);
+                for (int c = 0; c < headers.length; c++) row.createCell(c).setCellStyle(editable);
+            }
+
+            DataValidationHelper helper = sheet.getDataValidationHelper();
+            DataValidation attendance = helper.createValidation(
+                    helper.createExplicitListConstraint(new String[]{"PRESENT", "ABSENT", "MEDICAL"}),
+                    new org.apache.poi.ss.util.CellRangeAddressList(2, 1 + TEMPLATE_DATA_ROWS, 2, 2));
+            attendance.setShowErrorBox(true);
+            sheet.addValidationData(attendance);
+
+            sheet.createFreezePane(0, 1);
             sheet.protectSheet("sfis");
             workbook.write(out);
             return out.toByteArray();
@@ -75,6 +112,8 @@ public class ResultManagementService {
         if (file.getSize() > 10 * 1024 * 1024) throw new IllegalArgumentException("Excel file exceeds 10 MB");
         if (approvedOrPublishedExists(subjectId, semesterId))
             throw new IllegalArgumentException("Approved or published results cannot be uploaded again; use a revision");
+        if (pendingExists(subjectId, semesterId))
+            throw new IllegalArgumentException("Results for this subject and semester are already awaiting approval");
 
         ResultUpload upload = new ResultUpload(subjectId, semesterId, lecturerId, name);
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
@@ -84,7 +123,13 @@ public class ResultManagementService {
                 Row row = sheet.getRow(i);
                 if (row == null) continue;
                 String hiddenMetadata = i == 1 ? readString(row, 0) : null;
-                if (hiddenMetadata != null && hiddenMetadata.startsWith("SUBJECT_ID=")) continue;
+                if (hiddenMetadata != null && hiddenMetadata.startsWith(METADATA_PREFIX)) {
+                    String expected = METADATA_PREFIX + subjectId + ";SEMESTER_ID=" + semesterId;
+                    if (!expected.equals(hiddenMetadata))
+                        throw new IllegalArgumentException("This template was generated for a different subject or "
+                                + "semester (" + hiddenMetadata + "); download the correct template");
+                    continue;
+                }
                 if (isBlankRow(row)) continue;
                 ResultUploadRow mapped = new ResultUploadRow();
                 mapped.setRowNumber(i + 1);
@@ -118,6 +163,10 @@ public class ResultManagementService {
             else if (!seen.add(registrationNo.trim().toUpperCase(Locale.ROOT)))
                 errors.add(issue(row, "REGISTRATION_NO", "DUPLICATE_REGISTRATION", "Duplicate registration number"));
 
+            // Published results are matched to students by ID, so a missing ID would hide the result.
+            if (row.getStudentId() == null || row.getStudentId() <= 0)
+                errors.add(issue(row, "STUDENT_ID", "STUDENT_ID_REQUIRED", "A valid numeric student ID is required"));
+
             String attendance = row.getAttendanceStatus() == null ? "" : row.getAttendanceStatus().trim().toUpperCase(Locale.ROOT);
             if (!List.of("PRESENT", "ABSENT", "MEDICAL").contains(attendance))
                 errors.add(issue(row, "ATTENDANCE_STATUS", "INVALID_ATTENDANCE", "Attendance must be PRESENT, ABSENT or MEDICAL"));
@@ -150,6 +199,10 @@ public class ResultManagementService {
             throw new IllegalArgumentException("Only the assigned lecturer can submit this upload");
         if (upload.getStatus() != SubmissionStatus.VALIDATED)
             throw new IllegalArgumentException("Only a validated upload can be submitted");
+        if (pendingExists(upload.getSubjectId(), upload.getSemesterId()))
+            throw new IllegalArgumentException("Results for this subject and semester are already awaiting approval");
+        if (approvedOrPublishedExists(upload.getSubjectId(), upload.getSemesterId()))
+            throw new IllegalArgumentException("Results for this subject and semester are already approved or published");
 
         int version = (int) submissions.findBySubjectIdAndSemesterIdAndStatusIn(
                 upload.getSubjectId(), upload.getSemesterId(),
@@ -175,6 +228,12 @@ public class ResultManagementService {
             throw new IllegalArgumentException("Only the lecturer who owns the submission can resubmit");
         if (old.getStatus() != SubmissionStatus.REJECTED)
             throw new IllegalArgumentException("Only rejected submissions can be resubmitted");
+        int latestVersion = submissions.findBySubjectIdAndSemesterIdAndStatusIn(old.getSubjectId(), old.getSemesterId(),
+                        List.of(SubmissionStatus.values())).stream()
+                .mapToInt(ResultSubmission::getVersion).max().orElse(old.getVersion());
+        if (latestVersion > old.getVersion())
+            throw new IllegalArgumentException("A newer version (v" + latestVersion + ") already exists; "
+                    + "only the latest rejected submission can be resubmitted");
         ResultSubmission resubmission = new ResultSubmission();
         resubmission.setUploadId(old.getUploadId());
         resubmission.setSubjectId(old.getSubjectId());
@@ -188,6 +247,9 @@ public class ResultManagementService {
 
     public ResultSubmission approve(String submissionId, Long adminId, String note) {
         ResultSubmission submission = requireSubmission(submissionId);
+        if (submission.getStatus() != SubmissionStatus.SUBMITTED)
+            throw new IllegalArgumentException("Only submissions awaiting approval can be approved (current status: "
+                    + submission.getStatus() + ")");
         if (Objects.equals(submission.getLecturerId(), adminId))
             throw new IllegalArgumentException("A lecturer cannot approve their own submission");
         submission.setStatus(SubmissionStatus.APPROVED);
@@ -203,6 +265,9 @@ public class ResultManagementService {
     public ResultSubmission reject(String submissionId, Long adminId, String reason) {
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("A rejection reason is required");
         ResultSubmission submission = requireSubmission(submissionId);
+        if (submission.getStatus() != SubmissionStatus.SUBMITTED)
+            throw new IllegalArgumentException("Only submissions awaiting approval can be rejected (current status: "
+                    + submission.getStatus() + ")");
         submission.setStatus(SubmissionStatus.REJECTED);
         submission.setRejectionReason(reason);
         ResultApproval approval = new ResultApproval();
@@ -376,6 +441,11 @@ public class ResultManagementService {
                 List.of(SubmissionStatus.APPROVED, SubmissionStatus.SCHEDULED, SubmissionStatus.PUBLISHED)).isEmpty();
     }
 
+    private boolean pendingExists(Long subjectId, Long semesterId) {
+        return !submissions.findBySubjectIdAndSemesterIdAndStatusIn(subjectId, semesterId,
+                List.of(SubmissionStatus.SUBMITTED)).isEmpty();
+    }
+
     private ResultSubmission requireSubmission(String id) {
         return submissions.findById(id).orElseThrow(() -> new IllegalArgumentException("Submission not found"));
     }
@@ -423,14 +493,15 @@ public class ResultManagementService {
     private static GradePoint gradeFor(BigDecimal marks) {
         int m = marks.setScale(0, RoundingMode.HALF_UP).intValue();
         if (m >= 85) return new GradePoint("A+", BigDecimal.valueOf(4.0));
+        // Must match the university scheme in analytics DefaultGradingScheme.
         if (m >= 75) return new GradePoint("A", BigDecimal.valueOf(4.0));
-        if (m >= 70) return new GradePoint("A", BigDecimal.valueOf(4.0));
+        if (m >= 70) return new GradePoint("A-", BigDecimal.valueOf(3.7));
         if (m >= 65) return new GradePoint("B+", BigDecimal.valueOf(3.3));
         if (m >= 60) return new GradePoint("B", BigDecimal.valueOf(3.0));
-        if (m >= 55) return new GradePoint("B", BigDecimal.valueOf(2.7));
+        if (m >= 55) return new GradePoint("B-", BigDecimal.valueOf(2.7));
         if (m >= 50) return new GradePoint("C+", BigDecimal.valueOf(2.3));
         if (m >= 45) return new GradePoint("C", BigDecimal.valueOf(2.0));
-        if (m >= 40) return new GradePoint("C", BigDecimal.valueOf(1.7));
+        if (m >= 40) return new GradePoint("C-", BigDecimal.valueOf(1.7));
         if (m >= 35) return new GradePoint("D+", BigDecimal.valueOf(1.3));
         if (m >= 30) return new GradePoint("D", BigDecimal.valueOf(1.0));
         return new GradePoint("E", BigDecimal.ZERO);
