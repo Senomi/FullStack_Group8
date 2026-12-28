@@ -1,0 +1,482 @@
+================================================================================
+ SCIENCE FACULTY INFORMATION SYSTEM (SFIS)
+ BACKEND FOLDER STRUCTURE & INSTRUCTIONS
+ Java 17+ | Spring Boot 3.x | Spring Security (JWT) | Spring Data JPA | MySQL 8
+================================================================================
+
+ 1. DESIGN APPROACH
+--------------------------------------------------------------------------------
+ - ONE Spring Boot project (modular monolith), organised "package-by-feature".
+ - Each member owns one top-level module package, so every member works on
+   controller + service + repository + entity + DB migration for their own
+   features (full-stack ownership, minimal merge conflicts).
+ - Shared code lives in: common, config, security, exception.
+ - Group ID / base package used below: com.university.sfis (rename as needed).
+
+   Module package   Owner        Responsibility
+   ---------------  -----------  ---------------------------------------------
+   user             Member 01    Auth, users, students, lecturers, disciplinary,
+                                 complaints, chatbot, notifications
+   academic         Member 02    Years, semesters, courses, subjects,
+                                 assignments, registration, eligibility,
+                                 timetable, repeat, medical
+   result           Member 03    Excel upload, validation, submission, approval,
+                                 publication, revisions
+   analytics        Member 04    GPA/CGPA, rankings, Dean's List, transcripts,
+                                 reports, lookups
+
+
+ 2. FULL FOLDER STRUCTURE
+--------------------------------------------------------------------------------
+sfis-backend/
+|-- pom.xml                              (or build.gradle)
+|-- mvnw / mvnw.cmd
+|-- .gitignore
+|-- .env.example                         (DB_URL, DB_USER, DB_PASS, JWT_SECRET...)
+|-- Dockerfile
+|-- docker-compose.yml                   (MySQL + backend for local dev)
+|-- README.md
+|
+|-- uploads/                             (runtime files - git-ignored)
+|   |-- results/                         (uploaded Excel files)
+|   |-- medical/                         (medical certificates)
+|   `-- transcripts/                     (generated PDFs)
+|
+`-- src/
+    |-- main/
+    |   |-- java/com/university/sfis/
+    |   |   |
+    |   |   |-- SfisApplication.java             (@SpringBootApplication,
+    |   |   |                                     @EnableScheduling)
+    |   |   |
+    |   |   |-- common/                          ===== SHARED (all members) =====
+    |   |   |   |-- dto/
+    |   |   |   |   |-- ApiResponse.java         (success envelope)
+    |   |   |   |   |-- ErrorResponse.java
+    |   |   |   |   `-- PageResponse.java
+    |   |   |   |-- entity/
+    |   |   |   |   `-- BaseEntity.java          (id, createdAt, updatedAt,
+    |   |   |   |                                 createdBy, updatedBy)
+    |   |   |   |-- enums/
+    |   |   |   |   |-- RoleName.java            (STUDENT, LECTURER, ADMIN)
+    |   |   |   |   |-- Stream.java              (COMPUTER_SCIENCE, ELECTRONICS,
+    |   |   |   |   |                             COMMON)
+    |   |   |   |   `-- ApprovalStatus.java      (PENDING, APPROVED, REJECTED)
+    |   |   |   |-- service/
+    |   |   |   |   |-- FileStorageService.java  (save/load/delete files)
+    |   |   |   |   `-- EmailService.java
+    |   |   |   `-- util/
+    |   |   |       |-- DateUtil.java
+    |   |   |       `-- GradeUtil.java
+    |   |   |
+    |   |   |-- config/
+    |   |   |   |-- SecurityConfig.java          (filter chain, CORS for React)
+    |   |   |   |-- CorsConfig.java
+    |   |   |   |-- OpenApiConfig.java           (Swagger / springdoc)
+    |   |   |   |-- JpaAuditingConfig.java
+    |   |   |   |-- SchedulerConfig.java
+    |   |   |   `-- WebConfig.java
+    |   |   |
+    |   |   |-- security/
+    |   |   |   |-- JwtTokenProvider.java
+    |   |   |   |-- JwtAuthenticationFilter.java
+    |   |   |   |-- JwtAuthEntryPoint.java
+    |   |   |   |-- CustomUserDetails.java
+    |   |   |   |-- CustomUserDetailsService.java
+    |   |   |   `-- CurrentUser.java             (annotation / helper to get
+    |   |   |                                     logged-in user)
+    |   |   |
+    |   |   |-- exception/
+    |   |   |   |-- GlobalExceptionHandler.java  (@RestControllerAdvice)
+    |   |   |   |-- ResourceNotFoundException.java
+    |   |   |   |-- BadRequestException.java
+    |   |   |   |-- DuplicateResourceException.java
+    |   |   |   |-- UnauthorizedException.java
+    |   |   |   `-- BusinessRuleException.java
+    |   |   |
+    |   |   |-- user/                            ===== MEMBER 01 =====
+    |   |   |   |-- auth/
+    |   |   |   |   |-- controller/AuthController.java
+    |   |   |   |   |-- service/AuthService.java
+    |   |   |   |   |-- service/impl/AuthServiceImpl.java
+    |   |   |   |   |-- dto/LoginRequest.java
+    |   |   |   |   |-- dto/RegisterRequest.java
+    |   |   |   |   |-- dto/ChangePasswordRequest.java
+    |   |   |   |   |-- dto/ResetPasswordRequest.java
+    |   |   |   |   |-- dto/AuthResponse.java
+    |   |   |   |   |-- entity/PasswordResetToken.java
+    |   |   |   |   `-- repository/PasswordResetTokenRepository.java
+    |   |   |   |-- account/                     (users + roles)
+    |   |   |   |   |-- controller/UserController.java
+    |   |   |   |   |-- controller/RoleController.java
+    |   |   |   |   |-- service/UserService.java
+    |   |   |   |   |-- service/impl/UserServiceImpl.java
+    |   |   |   |   |-- entity/User.java
+    |   |   |   |   |-- entity/Role.java
+    |   |   |   |   |-- dto/UserResponse.java
+    |   |   |   |   `-- repository/{User,Role}Repository.java
+    |   |   |   |-- student/
+    |   |   |   |   |-- controller/StudentController.java
+    |   |   |   |   |-- service/StudentService.java
+    |   |   |   |   |-- service/impl/StudentServiceImpl.java
+    |   |   |   |   |-- entity/Student.java
+    |   |   |   |   |-- dto/{StudentRequest,StudentResponse,
+    |   |   |   |   |        StudentSelfUpdateRequest}.java
+    |   |   |   |   |-- mapper/StudentMapper.java
+    |   |   |   |   `-- repository/StudentRepository.java
+    |   |   |   |-- lecturer/
+    |   |   |   |   |-- controller/LecturerController.java
+    |   |   |   |   |-- service/{LecturerService,impl/LecturerServiceImpl}.java
+    |   |   |   |   |-- entity/Lecturer.java
+    |   |   |   |   |-- dto/{LecturerRequest,LecturerResponse}.java
+    |   |   |   |   |-- mapper/LecturerMapper.java
+    |   |   |   |   `-- repository/LecturerRepository.java
+    |   |   |   |-- disciplinary/
+    |   |   |   |   |-- controller/DisciplinaryController.java
+    |   |   |   |   |-- service/{DisciplinaryService,impl/...Impl}.java
+    |   |   |   |   |-- entity/DisciplinaryRecord.java
+    |   |   |   |   |-- dto/{DisciplinaryRequest,DisciplinaryResponse}.java
+    |   |   |   |   `-- repository/DisciplinaryRecordRepository.java
+    |   |   |   |-- complaint/
+    |   |   |   |   |-- controller/ComplaintController.java
+    |   |   |   |   |-- service/{ComplaintService,impl/...Impl}.java
+    |   |   |   |   |-- entity/{Complaint,ComplaintComment}.java
+    |   |   |   |   |-- enums/{ComplaintStatus,ComplaintCategory}.java
+    |   |   |   |   |-- dto/{ComplaintRequest,ComplaintResponse,
+    |   |   |   |   |        ComplaintStatusRequest,CommentRequest}.java
+    |   |   |   |   `-- repository/{Complaint,ComplaintComment}Repository.java
+    |   |   |   |-- chatbot/
+    |   |   |   |   |-- controller/ChatbotController.java
+    |   |   |   |   |-- service/{ChatbotService,impl/...Impl}.java
+    |   |   |   |   |-- entity/ChatbotFaq.java
+    |   |   |   |   |-- dto/{AskRequest,AskResponse,FaqRequest,FaqResponse}.java
+    |   |   |   |   `-- repository/ChatbotFaqRepository.java
+    |   |   |   `-- notification/
+    |   |   |       |-- controller/NotificationController.java
+    |   |   |       |-- service/NotificationService.java   <- used by M2, M3, M4
+    |   |   |       |-- service/impl/NotificationServiceImpl.java
+    |   |   |       |-- entity/Notification.java
+    |   |   |       |-- dto/{NotificationRequest,NotificationResponse}.java
+    |   |   |       `-- repository/NotificationRepository.java
+    |   |   |
+    |   |   |-- academic/                        ===== MEMBER 02 =====
+    |   |   |   |-- year/
+    |   |   |   |   |-- controller/AcademicYearController.java
+    |   |   |   |   |-- service/{AcademicYearService,impl/...Impl}.java
+    |   |   |   |   |-- entity/AcademicYear.java
+    |   |   |   |   |-- dto/{AcademicYearRequest,AcademicYearResponse}.java
+    |   |   |   |   `-- repository/AcademicYearRepository.java
+    |   |   |   |-- semester/
+    |   |   |   |   |-- controller/SemesterController.java
+    |   |   |   |   |-- service/{SemesterService,impl/...Impl}.java
+    |   |   |   |   |-- entity/Semester.java
+    |   |   |   |   |-- dto/{SemesterRequest,SemesterResponse}.java
+    |   |   |   |   `-- repository/SemesterRepository.java
+    |   |   |   |-- course/
+    |   |   |   |   |-- controller/CourseController.java
+    |   |   |   |   |-- service/{CourseService,impl/...Impl}.java
+    |   |   |   |   |-- entity/Course.java
+    |   |   |   |   |-- dto/{CourseRequest,CourseResponse}.java
+    |   |   |   |   `-- repository/CourseRepository.java
+    |   |   |   |-- subject/
+    |   |   |   |   |-- controller/SubjectController.java
+    |   |   |   |   |-- service/{SubjectService,impl/...Impl}.java  <- used by M3, M4
+    |   |   |   |   |-- entity/Subject.java
+    |   |   |   |   |-- dto/{SubjectRequest,SubjectResponse}.java
+    |   |   |   |   `-- repository/SubjectRepository.java
+    |   |   |   |-- assignment/
+    |   |   |   |   |-- controller/SubjectAssignmentController.java
+    |   |   |   |   |-- service/{SubjectAssignmentService,impl/...Impl}.java
+    |   |   |   |   |-- entity/SubjectAssignment.java
+    |   |   |   |   |-- dto/{AssignmentRequest,AssignmentResponse}.java
+    |   |   |   |   `-- repository/SubjectAssignmentRepository.java
+    |   |   |   |-- registration/
+    |   |   |   |   |-- controller/RegistrationController.java
+    |   |   |   |   |-- service/{RegistrationService,impl/...Impl}.java <- used by M3
+    |   |   |   |   |-- entity/{StudentRegistration,RegistrationSubject}.java
+    |   |   |   |   |-- dto/{RegistrationRequest,RegistrationResponse}.java
+    |   |   |   |   `-- repository/{StudentRegistration,
+    |   |   |   |                   RegistrationSubject}Repository.java
+    |   |   |   |-- eligibility/
+    |   |   |   |   |-- controller/EligibilityController.java
+    |   |   |   |   |-- service/{EligibilityService,impl/...Impl}.java
+    |   |   |   |   |-- logic/EligibilityRuleEngine.java  (the eligibility rules)
+    |   |   |   |   |-- entity/ExaminationRecord.java
+    |   |   |   |   |-- dto/{EligibilityResponse,OverrideRequest}.java
+    |   |   |   |   `-- repository/ExaminationRecordRepository.java
+    |   |   |   |-- timetable/
+    |   |   |   |   |-- controller/ExamTimetableController.java
+    |   |   |   |   |-- service/{ExamTimetableService,impl/...Impl}.java
+    |   |   |   |   |-- entity/ExamTimetable.java
+    |   |   |   |   |-- dto/{TimetableRequest,TimetableResponse}.java
+    |   |   |   |   `-- repository/ExamTimetableRepository.java
+    |   |   |   |-- repeat/
+    |   |   |   |   |-- controller/{RepeatApplicationController,
+    |   |   |   |   |               AdminRepeatApplicationController}.java
+    |   |   |   |   |-- service/{RepeatApplicationService,impl/...Impl}.java
+    |   |   |   |   |-- entity/RepeatApplication.java
+    |   |   |   |   |-- dto/{RepeatApplicationRequest,RepeatApplicationResponse,
+    |   |   |   |   |        RejectRequest}.java
+    |   |   |   |   `-- repository/RepeatApplicationRepository.java
+    |   |   |   `-- medical/
+    |   |   |       |-- controller/{MedicalApplicationController,
+    |   |   |       |               AdminMedicalApplicationController}.java
+    |   |   |       |-- service/{MedicalApplicationService,impl/...Impl}.java
+    |   |   |       |-- entity/MedicalApplication.java
+    |   |   |       |-- dto/{MedicalApplicationRequest,
+    |   |   |       |        MedicalApplicationResponse}.java
+    |   |   |       `-- repository/MedicalApplicationRepository.java
+    |   |   |
+    |   |   |-- result/                          ===== MEMBER 03 =====
+    |   |   |   |-- upload/
+    |   |   |   |   |-- controller/ResultUploadController.java
+    |   |   |   |   |-- service/{ResultUploadService,impl/...Impl}.java
+    |   |   |   |   |-- excel/
+    |   |   |   |   |   |-- ExcelTemplateGenerator.java   (Apache POI)
+    |   |   |   |   |   |-- ExcelResultReader.java        (Apache POI)
+    |   |   |   |   |   `-- ExcelRowMapper.java
+    |   |   |   |   |-- validation/
+    |   |   |   |   |   |-- MarksValidator.java
+    |   |   |   |   |   |-- RegistrationNumberValidator.java
+    |   |   |   |   |   `-- DuplicateEntryValidator.java
+    |   |   |   |   |-- entity/{ResultUpload,ResultUploadRow}.java
+    |   |   |   |   |-- dto/{UploadResponse,ValidationResult,
+    |   |   |   |   |        RowError,PreviewRow}.java
+    |   |   |   |   `-- repository/{ResultUpload,ResultUploadRow}Repository.java
+    |   |   |   |-- grading/
+    |   |   |   |   `-- GradeCalculator.java      (marks -> grade, uses
+    |   |   |   |                                  grading_scale table)
+    |   |   |   |-- submission/
+    |   |   |   |   |-- controller/ResultSubmissionController.java
+    |   |   |   |   |-- service/{ResultSubmissionService,impl/...Impl}.java
+    |   |   |   |   |-- entity/ResultSubmission.java
+    |   |   |   |   |-- enums/SubmissionStatus.java
+    |   |   |   |   |-- dto/{SubmitRequest,SubmissionResponse,
+    |   |   |   |   |        SubmissionDetailResponse}.java
+    |   |   |   |   `-- repository/ResultSubmissionRepository.java
+    |   |   |   |-- approval/
+    |   |   |   |   |-- controller/ResultApprovalController.java
+    |   |   |   |   |-- service/{ResultApprovalService,impl/...Impl}.java
+    |   |   |   |   |-- entity/ResultApproval.java
+    |   |   |   |   |-- dto/{ApprovalResponse,RejectionRequest}.java
+    |   |   |   |   `-- repository/ResultApprovalRepository.java
+    |   |   |   |-- publication/
+    |   |   |   |   |-- controller/ResultPublicationController.java
+    |   |   |   |   |-- service/{ResultPublicationService,impl/...Impl}.java
+    |   |   |   |   |-- scheduler/ResultPublishScheduler.java  (@Scheduled
+    |   |   |   |   |                                          auto-publish)
+    |   |   |   |   |-- entity/PublicationSchedule.java
+    |   |   |   |   |-- dto/{ScheduleRequest,ScheduleResponse}.java
+    |   |   |   |   `-- repository/PublicationScheduleRepository.java
+    |   |   |   |-- student/
+    |   |   |   |   |-- controller/StudentResultController.java
+    |   |   |   |   |-- service/{StudentResultService,impl/...Impl}.java
+    |   |   |   |   |                                      <- used by M4
+    |   |   |   |   |-- entity/ExaminationResult.java
+    |   |   |   |   |-- dto/StudentResultResponse.java
+    |   |   |   |   `-- repository/ExaminationResultRepository.java
+    |   |   |   `-- revision/
+    |   |   |       |-- controller/ResultRevisionController.java
+    |   |   |       |-- service/{ResultRevisionService,impl/...Impl}.java
+    |   |   |       |-- entity/ResultRevision.java
+    |   |   |       |-- dto/{RevisionResponse,ReviseRequest}.java
+    |   |   |       `-- repository/ResultRevisionRepository.java
+    |   |   |
+    |   |   `-- analytics/                       ===== MEMBER 04 =====
+    |   |       |-- calculation/                 (pure business logic, no HTTP)
+    |   |       |   |-- GradePointCalculator.java
+    |   |       |   |-- SemesterGpaCalculator.java
+    |   |       |   |-- YearGpaCalculator.java
+    |   |       |   |-- StreamGpaCalculator.java     (Computer Science / Electronics)
+    |   |       |   `-- CgpaCalculator.java
+    |   |       |-- student/
+    |   |       |   |-- controller/StudentAnalyticsController.java
+    |   |       |   |-- service/{StudentAnalyticsService,impl/...Impl}.java
+    |   |       |   |-- entity/PerformanceSummary.java
+    |   |       |   |-- dto/{StudentSummaryResponse,SemesterGpaResponse,
+    |   |       |   |        YearGpaResponse,StreamGpaResponse,
+    |   |       |   |        GradeDistributionResponse}.java
+    |   |       |   `-- repository/PerformanceSummaryRepository.java
+    |   |       |-- admin/
+    |   |       |   |-- controller/AdminAnalyticsController.java
+    |   |       |   |-- service/{AdminAnalyticsService,impl/...Impl}.java
+    |   |       |   `-- dto/{OverviewResponse,SubjectPerformanceResponse}.java
+    |   |       |-- ranking/
+    |   |       |   |-- controller/RankingController.java
+    |   |       |   |-- service/{RankingService,impl/...Impl}.java
+    |   |       |   |-- entity/RankingRecord.java
+    |   |       |   |-- dto/{RankingResponse,TopPerformerResponse}.java
+    |   |       |   `-- repository/RankingRecordRepository.java
+    |   |       |-- deanslist/
+    |   |       |   |-- controller/DeansListController.java
+    |   |       |   |-- service/{DeansListService,impl/...Impl}.java
+    |   |       |   |-- entity/DeansListRecord.java
+    |   |       |   |-- dto/{DeansListResponse,ExcludedStudentResponse}.java
+    |   |       |   `-- repository/DeansListRecordRepository.java
+    |   |       |-- transcript/
+    |   |       |   |-- controller/TranscriptController.java
+    |   |       |   |-- service/{TranscriptService,impl/...Impl}.java
+    |   |       |   |-- pdf/TranscriptPdfGenerator.java  (OpenPDF / Flying Saucer)
+    |   |       |   |-- entity/TranscriptRecord.java
+    |   |       |   |-- dto/{TranscriptResponse,TranscriptVerifyResponse}.java
+    |   |       |   `-- repository/TranscriptRecordRepository.java
+    |   |       |-- report/
+    |   |       |   |-- service/ReportHistoryService.java
+    |   |       |   |-- entity/ReportGenerationHistory.java
+    |   |       |   |-- dto/ReportHistoryResponse.java
+    |   |       |   `-- repository/ReportGenerationHistoryRepository.java
+    |   |       `-- lookup/
+    |   |           |-- controller/LookupController.java
+    |   |           |-- service/LookupService.java
+    |   |           |-- entity/GradingScale.java
+    |   |           |-- dto/{GradingScaleResponse,BatchResponse,
+    |   |           |        LookupStudentResponse}.java
+    |   |           `-- repository/GradingScaleRepository.java
+    |   |
+    |   `-- resources/
+    |       |-- application.yml                   (common settings)
+    |       |-- application-dev.yml               (local MySQL, show-sql)
+    |       |-- application-prod.yml
+    |       |
+    |       |-- db/migration/                     (Flyway - version ranges per
+    |       |   |                                  member to avoid clashes)
+    |       |   |-- V001__common_base.sql
+    |       |   |-- V100__m1_users_roles.sql
+    |       |   |-- V101__m1_students_lecturers.sql
+    |       |   |-- V102__m1_disciplinary_complaints.sql
+    |       |   |-- V103__m1_chatbot_notifications.sql
+    |       |   |-- V104__m1_seed_roles_admin_faqs.sql
+    |       |   |-- V200__m2_academic_years_semesters_courses.sql
+    |       |   |-- V201__m2_subjects_assignments.sql
+    |       |   |-- V202__m2_registrations_exam_records.sql
+    |       |   |-- V203__m2_timetable_repeat_medical.sql
+    |       |   |-- V300__m3_results_uploads.sql
+    |       |   |-- V301__m3_submissions_approvals.sql
+    |       |   |-- V302__m3_schedules_revisions.sql
+    |       |   |-- V400__m4_grading_scale_seed.sql
+    |       |   `-- V401__m4_transcripts_rankings_deanslist_reports.sql
+    |       |
+    |       |-- templates/
+    |       |   |-- excel/marks_template.xlsx     (base lecturer marks template)
+    |       |   `-- pdf/transcript.html           (transcript layout)
+    |       |
+    |       `-- static/
+    |           `-- university-logo.png           (for transcript header)
+    |
+    `-- test/java/com/university/sfis/
+        |-- user/        (auth, student, complaint tests ...)
+        |-- academic/    (eligibility rule tests, registration tests ...)
+        |-- result/      (excel reader, marks validator, grade calculator tests)
+        |-- analytics/   (GPA / CGPA / ranking calculation tests)
+        `-- integration/ (end-to-end flows, e.g. upload -> approve -> publish)
+
+
+ 3. MAIN LIBRARIES (pom.xml dependencies)
+--------------------------------------------------------------------------------
+   spring-boot-starter-web
+   spring-boot-starter-data-jpa
+   spring-boot-starter-security
+   spring-boot-starter-validation
+   spring-boot-starter-mail                 (reset password / notifications)
+   mysql-connector-j
+   flyway-core + flyway-mysql               (DB migrations)
+   jjwt-api / jjwt-impl / jjwt-jackson      (JWT)
+   poi + poi-ooxml                          (Member 3 - Apache POI Excel)
+   openpdf  (or flying-saucer + thymeleaf)  (Member 4 - transcript PDF)
+   mapstruct + lombok                       (mapping / boilerplate)
+   springdoc-openapi-starter-webmvc-ui      (Swagger UI)
+   spring-boot-starter-test, spring-security-test, testcontainers (MySQL)
+
+
+ 4. APPLICATION CONFIG (application.yml outline)
+--------------------------------------------------------------------------------
+   server.port: 8080
+   spring.datasource.url: jdbc:mysql://localhost:3306/sfis_db
+   spring.jpa.hibernate.ddl-auto: validate      (Flyway owns the schema)
+   spring.servlet.multipart.max-file-size: 10MB
+   app.jwt.secret / app.jwt.expiration-ms / app.jwt.refresh-expiration-ms
+   app.storage.base-path: ./uploads
+   app.cors.allowed-origins: http://localhost:5173   (React dev server)
+   app.eligibility.min-attendance: 80
+   app.deans-list.min-gpa: 3.7
+
+
+ 5. LAYERING RULES (every feature follows the same pattern)
+--------------------------------------------------------------------------------
+   Controller  -> handles HTTP, @PreAuthorize roles, validation (@Valid) only.
+   Service     -> all business logic; interface + impl.
+   Repository  -> Spring Data JPA interfaces only.
+   Entity      -> maps 1:1 to MySQL tables, never returned from controllers.
+   DTO         -> request/response objects; mapped with MapStruct.
+   Never put business logic in controllers or entities.
+
+
+ 6. TEAM RULES
+--------------------------------------------------------------------------------
+ a) Ownership: only edit files inside your own module package. Shared packages
+    (common, config, security, exception) change only through a pull request
+    reviewed by at least one other member.
+
+ b) Cross-module calls: use the other module's SERVICE interface, e.g.
+      Member 3  -> RegistrationService.isStudentRegistered(...)   (Member 2)
+      Member 4  -> StudentResultService.getPublishedResults(...)  (Member 3)
+      Everyone  -> NotificationService.send(...)                  (Member 1)
+    Never inject another module's repository or edit its tables.
+
+ c) Database: schema is managed only with Flyway. Never edit a migration that
+    has been merged - add a new file. Use your own version range:
+      Member 1 = V100-V199, Member 2 = V200-V299,
+      Member 3 = V300-V399, Member 4 = V400-V499.
+    Table names: snake_case plural (e.g. repeat_applications). Foreign keys to
+    another member's table are allowed (reference by id) but agree the column
+    names first.
+
+ d) Naming: Controllers end with "Controller", DTOs with "Request"/"Response",
+    URLs are lowercase-kebab-case and under /api/v1.
+
+ e) Security: default is authenticated. Mark public endpoints in
+    SecurityConfig (login, refresh-token, forgot/reset-password,
+    transcript verify). Use @PreAuthorize("hasRole('ADMIN')") etc. per the
+    roles in the API endpoints document. Students must only ever read their
+    own data (check studentId against the logged-in user).
+
+ f) Errors: throw the shared exceptions; GlobalExceptionHandler produces the
+    standard error JSON. Do not return stack traces.
+
+ g) Git: branches  main <- develop <- feature/m1-..., feature/m2-..., etc.
+    One feature = one pull request. Commit messages: "feat(m3): add excel
+    validation".
+
+ h) Testing: each member writes unit tests for their business logic
+    (Member 2 eligibility rules, Member 3 marks/grade validation, Member 4 GPA
+    formulas) - these are the most error-prone parts.
+
+
+ 7. HOW TO RUN LOCALLY
+--------------------------------------------------------------------------------
+   1. Install JDK 17+, Maven, MySQL 8 (or Docker).
+   2. Create database:   CREATE DATABASE sfis_db CHARACTER SET utf8mb4;
+   3. Copy .env.example to .env and fill DB + JWT values
+      (or: docker compose up -d  to start MySQL).
+   4. Run:   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+      Flyway creates all tables and seeds roles, an admin user, grading scale
+      and FAQs automatically.
+   5. Swagger UI:   http://localhost:8080/swagger-ui.html
+   6. React frontend (separate project) calls http://localhost:8080/api/v1
+
+
+ 8. SUGGESTED BUILD ORDER
+--------------------------------------------------------------------------------
+   Week 1  Common/config/security + Member 1 auth, users, students, lecturers
+           (everyone depends on these). Member 2 starts years/semesters/
+           courses/subjects. Members 3 and 4 build Excel reader and GPA
+           calculators with unit tests using mock data.
+   Week 2  Member 2 registration + assignments; Member 3 upload/validate/
+           submit; Member 4 grading scale + calculators; Member 1 complaints,
+           chatbot, notifications.
+   Week 3  Member 2 eligibility, timetable, repeat, medical; Member 3 approval,
+           scheduling, auto-publish, revisions; Member 4 analytics + ranking.
+   Week 4  Member 4 Dean's List + transcript PDF; integration testing of the
+           full flow (register -> exam -> upload -> approve -> publish ->
+           GPA -> ranking -> transcript); bug fixes.
+================================================================================

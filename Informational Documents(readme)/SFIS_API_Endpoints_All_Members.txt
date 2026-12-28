@@ -1,0 +1,472 @@
+================================================================================
+ SCIENCE FACULTY INFORMATION SYSTEM (SFIS)
+ UPDATED API ENDPOINTS - ALL 4 MEMBERS
+ Stack: Java Spring Boot (REST) | MySQL | React
+================================================================================
+
+--------------------------------------------------------------------------------
+ 0. GLOBAL CONVENTIONS (apply to every member)
+--------------------------------------------------------------------------------
+ Base URL ............ /api/v1
+                       (Member 3's sample used /api/v1, Members 1 and 4 used /api.
+                        Everything is now standardised to /api/v1.)
+ Auth ................ JWT Bearer token in "Authorization: Bearer <token>"
+ Roles ............... STUDENT, LECTURER, ADMIN
+ Public endpoints .... marked [PUBLIC]; all others require a valid JWT
+ Format .............. JSON (multipart/form-data for file uploads)
+ Pagination .......... ?page=0&size=20&sort=createdAt,desc
+ IDs ................. Long (auto-increment) unless stated otherwise
+ "me" alias .......... wherever {studentId} appears under /analytics/students,
+                       the value "me" resolves to the logged-in student
+ Date/time ........... ISO-8601 (2026-12-05T10:30:00)
+
+ Legend used below
+   (S)  = endpoint taken from your original sample (kept, path prefixed with /v1)
+   (N)  = new endpoint added to complete the module
+   (C)  = changed/standardised from the sample (reason given in NOTES)
+   Roles: S = STUDENT, L = LECTURER, A = ADMIN
+
+ Standard success response
+   { "success": true, "message": "...", "data": { ... }, "timestamp": "..." }
+ Standard error response
+   { "success": false, "status": 400, "error": "Bad Request",
+     "message": "...", "path": "/api/v1/...", "timestamp": "..." }
+
+
+################################################################################
+ MEMBER 01 - USER, PROFILE & STUDENT SUPPORT MANAGEMENT
+################################################################################
+ Deliverable: authentication, profile and student-support module
+
+ 1. AuthController                                   /api/v1/auth
+ ----------------------------------------------------------------------------
+ POST   /api/v1/auth/login                 [PUBLIC]  Login, returns JWT        (S)
+ POST   /api/v1/auth/logout                S,L,A     Logout / blacklist token  (S)
+ POST   /api/v1/auth/register              A         Create a user account     (S)
+ GET    /api/v1/auth/me                    S,L,A     Current logged-in user    (S)
+ POST   /api/v1/auth/change-password       S,L,A     Change own password       (S)
+ POST   /api/v1/auth/refresh-token         [PUBLIC]  Get new access token      (N)
+ POST   /api/v1/auth/forgot-password       [PUBLIC]  Send password reset link  (N)
+ POST   /api/v1/auth/reset-password        [PUBLIC]  Reset password with token (N)
+
+ 2. UserController (admin user & role management)    /api/v1/users
+ ----------------------------------------------------------------------------
+ GET    /api/v1/users                      A         List/search all users     (N)
+ GET    /api/v1/users/{id}                 A         Get one user              (N)
+ PATCH  /api/v1/users/{id}/status          A         Activate / deactivate     (N)
+ PUT    /api/v1/users/{id}/role            A         Change user role          (N)
+ GET    /api/v1/roles                      A         List roles                (N)
+
+ 3. StudentController                                /api/v1/students
+ ----------------------------------------------------------------------------
+ GET    /api/v1/students                   A,L       List students (filters:
+                                                    batch, stream, status)    (S)
+ POST   /api/v1/students                   A         Create student profile    (N)
+ GET    /api/v1/students/{id}              A,L       Student profile by id     (S)
+ PUT    /api/v1/students/{id}              A         Update student info       (N)
+ DELETE /api/v1/students/{id}              A         Soft-delete / deactivate  (N)
+ GET    /api/v1/students/me                S         Own profile               (S)
+ PUT    /api/v1/students/me                S         Update own contact info   (N)
+ GET    /api/v1/students/search?regNo=...  A,L       Search by registration no (S)
+
+ 4. LecturerController                               /api/v1/lecturers
+ ----------------------------------------------------------------------------
+ GET    /api/v1/lecturers                  A,L       List lecturers            (S)
+ POST   /api/v1/lecturers                  A         Create lecturer profile   (N)
+ GET    /api/v1/lecturers/{id}             A,L       Lecturer profile by id    (S)
+ PUT    /api/v1/lecturers/{id}             A         Update lecturer           (N)
+ DELETE /api/v1/lecturers/{id}             A         Soft-delete / deactivate  (N)
+ GET    /api/v1/lecturers/me               L         Own profile               (S)
+ PUT    /api/v1/lecturers/me               L         Update own profile        (N)
+
+ 5. DisciplinaryController                           /api/v1/disciplinary
+ ----------------------------------------------------------------------------
+ POST   /api/v1/disciplinary               A,L       Submit disciplinary record(S)
+ GET    /api/v1/disciplinary               A         List all records          (N)
+ GET    /api/v1/disciplinary/student/{studentId}
+                                           A,S*      Records of one student
+                                                     (*student sees own only)  (S)
+ GET    /api/v1/disciplinary/{id}          A         Single record             (S)
+ PUT    /api/v1/disciplinary/{id}          A         Update record             (N)
+ PATCH  /api/v1/disciplinary/{id}/status   A         Resolve / close case      (N)
+ DELETE /api/v1/disciplinary/{id}          A         Remove record             (N)
+
+ 6. ComplaintController (Help Desk)                  /api/v1/complaints
+ ----------------------------------------------------------------------------
+ POST   /api/v1/complaints                 S         Create complaint          (S)
+ GET    /api/v1/complaints/my              S         My complaints / tracking  (S)
+ GET    /api/v1/complaints/all             A         All complaints (filters)  (S)
+ GET    /api/v1/complaints/{id}            S,A       Complaint details         (S)
+ PATCH  /api/v1/complaints/{id}/status     A         Update status
+                                                    (OPEN/IN_PROGRESS/
+                                                     RESOLVED/REJECTED)        (S)
+ GET    /api/v1/complaints/{id}/comments   S,A       Complaint conversation    (N)
+ POST   /api/v1/complaints/{id}/comments   S,A       Add reply / comment       (N)
+ GET    /api/v1/complaints/categories      S,A       Complaint categories      (N)
+
+ 7. ChatbotController                                /api/v1/chatbot
+ ----------------------------------------------------------------------------
+ POST   /api/v1/chatbot/ask                S,L,A     Ask a question            (S)
+ GET    /api/v1/chatbot/faqs               S,L,A     List university FAQs      (S)
+ POST   /api/v1/chatbot/faqs               A         Add FAQ                   (N)
+ PUT    /api/v1/chatbot/faqs/{id}          A         Edit FAQ                  (N)
+ DELETE /api/v1/chatbot/faqs/{id}          A         Delete FAQ                (N)
+
+ 8. NotificationController                           /api/v1/notifications
+ ----------------------------------------------------------------------------
+ GET    /api/v1/notifications/my           S,L,A     My notifications          (S)
+ GET    /api/v1/notifications/my/unread-count
+                                           S,L,A     Unread badge count        (N)
+ PATCH  /api/v1/notifications/{id}/read    S,L,A     Mark one as read          (S)
+ PATCH  /api/v1/notifications/read-all     S,L,A     Mark all as read          (N)
+ POST   /api/v1/notifications              A         Send notification
+                                                    (single/role/batch)        (S)
+ DELETE /api/v1/notifications/{id}         S,L,A     Delete own notification   (N)
+
+ MEMBER 01 DATABASE TABLES (MySQL)
+   users, roles, students, lecturers, disciplinary_records, complaints,
+   complaint_comments, chatbot_faqs, notifications, password_reset_tokens,
+   token_blacklist (optional)
+
+
+################################################################################
+ MEMBER 02 - ACADEMIC, REGISTRATION & EXAMINATION MANAGEMENT
+################################################################################
+ Deliverable: academic registration and examination management module
+ NOTE: this member had no endpoints defined; all are (N) - designed from the
+ task list.
+
+ 1. AcademicYearController                           /api/v1/academic-years
+ ----------------------------------------------------------------------------
+ GET    /api/v1/academic-years                 S,L,A   List academic years     (N)
+ POST   /api/v1/academic-years                 A       Create academic year    (N)
+ GET    /api/v1/academic-years/current         S,L,A   Currently active year   (N)
+ GET    /api/v1/academic-years/{id}            S,L,A   Get one                 (N)
+ PUT    /api/v1/academic-years/{id}            A       Update                  (N)
+ PATCH  /api/v1/academic-years/{id}/activate   A       Set as active year      (N)
+ DELETE /api/v1/academic-years/{id}            A       Delete (if unused)      (N)
+
+ 2. SemesterController                               /api/v1/semesters
+ ----------------------------------------------------------------------------
+ GET    /api/v1/semesters?academicYearId=      S,L,A   List semesters          (N)
+ POST   /api/v1/semesters                      A       Create semester         (N)
+ GET    /api/v1/semesters/current              S,L,A   Currently active sem.   (N)
+ GET    /api/v1/semesters/{id}                 S,L,A   Get one                 (N)
+ PUT    /api/v1/semesters/{id}                 A       Update (dates,
+                                                       registration window)    (N)
+ PATCH  /api/v1/semesters/{id}/status          A       UPCOMING/ACTIVE/CLOSED  (N)
+ DELETE /api/v1/semesters/{id}                 A       Delete (if unused)      (N)
+
+ 3. CourseController (degree programmes)             /api/v1/courses
+ ----------------------------------------------------------------------------
+ GET    /api/v1/courses                        S,L,A   List courses            (N)
+ POST   /api/v1/courses                        A       Create course           (N)
+ GET    /api/v1/courses/{id}                   S,L,A   Get one (with subjects) (N)
+ PUT    /api/v1/courses/{id}                   A       Update                  (N)
+ DELETE /api/v1/courses/{id}                   A       Delete                  (N)
+
+ 4. SubjectController                                /api/v1/subjects
+ ----------------------------------------------------------------------------
+ GET    /api/v1/subjects                       S,L,A   List subjects (filters:
+                                                       courseId, level,
+                                                       semesterNo, stream)     (N)
+ POST   /api/v1/subjects                       A       Create subject          (N)
+ GET    /api/v1/subjects/{id}                  S,L,A   Get one                 (N)
+ GET    /api/v1/subjects/code/{subjectCode}    S,L,A   Get by subject code     (N)
+ PUT    /api/v1/subjects/{id}                  A       Update subject          (N)
+ DELETE /api/v1/subjects/{id}                  A       Delete subject          (N)
+   Subject fields include: code, name, credits, level(year), semesterNo,
+   stream (COMPUTER_SCIENCE | ELECTRONICS | COMMON), isGpaSubject.
+
+ 5. SubjectAssignmentController (lecturer-subject)   /api/v1/subject-assignments
+ ----------------------------------------------------------------------------
+ GET    /api/v1/subject-assignments            A       List (filter semester,
+                                                       lecturer, subject)      (N)
+ POST   /api/v1/subject-assignments            A       Assign lecturer to
+                                                       subject + semester      (N)
+ GET    /api/v1/subject-assignments/{id}       A       Get one                 (N)
+ PUT    /api/v1/subject-assignments/{id}       A       Change lecturer         (N)
+ DELETE /api/v1/subject-assignments/{id}       A       Remove assignment       (N)
+ GET    /api/v1/subject-assignments/my         L       Subjects I teach        (N)
+ GET    /api/v1/subjects/{subjectId}/lecturers A,S,L   Lecturers of a subject  (N)
+
+ 6. RegistrationController (semester registration)   /api/v1/registrations
+ ----------------------------------------------------------------------------
+ GET    /api/v1/registrations/available        S       Subjects open for me to
+                                                       register this semester  (N)
+ POST   /api/v1/registrations                  S       Register for semester
+                                                       (list of subjectIds)    (N)
+ GET    /api/v1/registrations/my               S       My registrations        (N)
+ PUT    /api/v1/registrations/{id}             S       Modify (within window)  (N)
+ DELETE /api/v1/registrations/{id}             S       Cancel (within window)  (N)
+ GET    /api/v1/registrations                  A       All registrations
+                                                       (filters: batch, sem)   (N)
+ PATCH  /api/v1/registrations/{id}/status      A       Confirm / reject        (N)
+ GET    /api/v1/subjects/{subjectId}/registrations
+                                               L,A     Students registered in a
+                                                       subject (used by M3 for
+                                                       reg-no validation)      (N)
+
+ 7. EligibilityController (examination eligibility)  /api/v1/eligibility
+ ----------------------------------------------------------------------------
+ GET    /api/v1/eligibility/my?semesterId=     S       My exam eligibility     (N)
+ GET    /api/v1/eligibility/student/{studentId} A,L    Eligibility of a student(N)
+ GET    /api/v1/eligibility?semesterId=&subjectId=
+                                               A       Eligibility list        (N)
+ POST   /api/v1/eligibility/calculate          A       Run eligibility logic
+                                                       for a semester          (N)
+ PUT    /api/v1/eligibility/{id}/override      A       Manual override + reason(N)
+   Rule inputs (configurable): registration confirmed, attendance %,
+   no unresolved disciplinary hold (from Member 1), medical approval.
+
+ 8. ExamTimetableController                          /api/v1/exam-timetables
+ ----------------------------------------------------------------------------
+ GET    /api/v1/exam-timetables?semesterId=    S,L,A   View published timetable(N)
+ GET    /api/v1/exam-timetables/my             S       My exam schedule        (N)
+ POST   /api/v1/exam-timetables                A       Add exam entry          (N)
+ GET    /api/v1/exam-timetables/{id}           A       Get one                 (N)
+ PUT    /api/v1/exam-timetables/{id}           A       Update (date/time/hall) (N)
+ DELETE /api/v1/exam-timetables/{id}           A       Delete entry            (N)
+ PATCH  /api/v1/exam-timetables/{id}/publish   A       Publish / unpublish     (N)
+
+ 9. RepeatApplicationController                      /api/v1/repeat-applications
+ ----------------------------------------------------------------------------
+ POST   /api/v1/repeat-applications            S       Apply to repeat subject(s)(N)
+ GET    /api/v1/repeat-applications/my         S       My applications         (N)
+ GET    /api/v1/repeat-applications/{id}       S,A     Details                 (N)
+ DELETE /api/v1/repeat-applications/{id}       S       Withdraw (if pending)   (N)
+ GET    /api/v1/admin/repeat-applications      A       List (filter status)    (N)
+ POST   /api/v1/admin/repeat-applications/{id}/approve
+                                               A       Approve                 (N)
+ POST   /api/v1/admin/repeat-applications/{id}/reject
+                                               A       Reject with reason      (N)
+
+ 10. MedicalApplicationController                    /api/v1/medical-applications
+ ----------------------------------------------------------------------------
+ POST   /api/v1/medical-applications           S       Submit medical (multipart:
+                                                       form + certificate file)(N)
+ GET    /api/v1/medical-applications/my        S       My medical submissions  (N)
+ GET    /api/v1/medical-applications/{id}      S,A     Details                 (N)
+ GET    /api/v1/medical-applications/{id}/document
+                                               S,A     Download certificate    (N)
+ DELETE /api/v1/medical-applications/{id}      S       Withdraw (if pending)   (N)
+ GET    /api/v1/admin/medical-applications     A       List (filter status)    (N)
+ POST   /api/v1/admin/medical-applications/{id}/approve
+                                               A       Approve                 (N)
+ POST   /api/v1/admin/medical-applications/{id}/reject
+                                               A       Reject with reason      (N)
+
+ MEMBER 02 DATABASE TABLES (MySQL)
+   academic_years, semesters, courses, subjects, subject_assignments,
+   student_registrations, registration_subjects, examination_records
+   (per-student exam entry / eligibility result), exam_timetables,
+   repeat_applications, medical_applications
+   (optional input table: attendance_records)
+
+
+################################################################################
+ MEMBER 03 - EXAMINATION RESULTS & PUBLICATION MANAGEMENT
+################################################################################
+ Deliverable: lecturer -> admin -> student result workflow
+ Workflow: UPLOAD -> VALIDATE -> SUBMIT -> (APPROVE | REJECT) -> SCHEDULE ->
+           PUBLISH -> student view     (revisions tracked on every change)
+
+ 1. ResultUploadController                           /api/v1/results
+ ----------------------------------------------------------------------------
+ GET    /api/v1/results/template?subjectId=    L       Download Excel template (S)
+ POST   /api/v1/results/upload                 L       Upload Excel (multipart);
+                                                       Apache POI extraction   (S)
+ GET    /api/v1/results/uploads/{uploadId}     L       Preview parsed rows     (N)
+ POST   /api/v1/results/validate               L       Validate marks, grades,
+                                                       duplicates, reg. numbers(S)
+ DELETE /api/v1/results/uploads/{uploadId}     L       Discard unsubmitted
+                                                       upload                  (N)
+
+ 2. ResultSubmissionController                       /api/v1/results
+ ----------------------------------------------------------------------------
+ POST   /api/v1/results/submit                 L       Submit validated results
+                                                       for admin approval      (S)
+ GET    /api/v1/results/submissions            L       My submission history   (S)
+ GET    /api/v1/results/submissions/{id}       L       Submission detail + rows(N)
+ POST   /api/v1/results/submissions/{id}/resubmit
+                                               L       Fix & resubmit a
+                                                       rejected submission     (N)
+
+ 3. ResultApprovalController                         /api/v1/admin/results
+ ----------------------------------------------------------------------------
+ GET    /api/v1/admin/results/pending          A       Pending submissions     (S)
+ GET    /api/v1/admin/results/{id}             A       Review submission rows  (N)
+ POST   /api/v1/admin/results/{id}/approve     A       Approve                 (S)
+ POST   /api/v1/admin/results/{id}/reject      A       Reject with reason      (S)
+ GET    /api/v1/admin/results/approved         A       Approved, awaiting
+                                                       publication             (N)
+
+ 4. ResultPublicationController                      /api/v1/admin/results
+ ----------------------------------------------------------------------------
+ POST   /api/v1/admin/results/{id}/schedule    A       Schedule publication
+                                                       (publishAt datetime)    (S)
+ PUT    /api/v1/admin/results/{id}/schedule    A       Reschedule              (N)
+ DELETE /api/v1/admin/results/{id}/schedule    A       Cancel schedule         (N)
+ GET    /api/v1/admin/results/schedules        A       All scheduled
+                                                       publications            (N)
+ POST   /api/v1/admin/results/{id}/publish     A       Publish immediately     (S)
+   Automatic publishing: a @Scheduled job inside the backend publishes due
+   schedules (no endpoint). Publishing also triggers a Notification (Member 1).
+
+ 5. StudentResultController                          /api/v1/student/results
+ ----------------------------------------------------------------------------
+ GET    /api/v1/student/results                S       My published results
+                                                       (filter semesterId)     (S)
+ GET    /api/v1/student/results/{semesterId}   S       Results of one semester (N)
+
+ 6. ResultRevisionController                         /api/v1/admin/results
+ ----------------------------------------------------------------------------
+ GET    /api/v1/admin/results/{id}/revisions   A       Revision history        (S)
+ POST   /api/v1/admin/results/{id}/revise      A       Correct a published
+                                                       mark (reason required;
+                                                       creates a revision)     (N)
+
+ MEMBER 03 DATABASE TABLES (MySQL)
+   examination_results, result_uploads, result_upload_rows,
+   result_submissions, result_approvals, publication_schedules,
+   result_revisions
+   (NOTE: your Member 3 PDF listed MongoDB collections; they are converted to
+    MySQL tables because the project uses MySQL.)
+
+
+################################################################################
+ MEMBER 04 - ACADEMIC ANALYTICS, RANKING & TRANSCRIPT MANAGEMENT
+################################################################################
+ Deliverable: analytics, ranking and academic reporting module
+ Base for this module: /api/v1/analytics
+ Data source: PUBLISHED results (Member 3) + subjects/streams (Member 2)
+
+ 1. StudentAnalyticsController              /api/v1/analytics/students
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/students/{studentId}/summary
+                                              S,L,A   Overall CGPA, credits,
+                                                      class, current rank       (S)
+ GET  /api/v1/analytics/students/{studentId}/gpa/semesters
+                                              S,L,A   Semester-wise GPA         (S)
+ GET  /api/v1/analytics/students/{studentId}/gpa/years
+                                              S,L,A   Year-wise GPA / yearly
+                                                      comparison                (S)
+ GET  /api/v1/analytics/students/{studentId}/gpa/streams/{stream}
+                                              S,L,A   Stream GPA
+                                                      (stream = CS | ELECTRONICS)(S)
+ GET  /api/v1/analytics/students/{studentId}/gpa/overall
+                                              S,L,A   Overall CGPA              (N)
+ GET  /api/v1/analytics/students/{studentId}/grade-distribution
+                                              S,L,A   Grade counts for charts   (S)
+
+ 2. AdminAnalyticsController                /api/v1/analytics/admin
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/admin/overview        A       University-level KPIs
+                                                      (avg GPA, pass rate...)   (S)
+ GET  /api/v1/analytics/admin/grade-distribution
+                                              A       Grade distribution
+                                                      (filter batch/year/stream)(S)
+ GET  /api/v1/analytics/admin/subjects/{subjectCode}/performance
+                                              A,L     Subject pass rate, mean,
+                                                      grade spread              (S)
+ (C)  Original sample crossed out "rankings" and wrote "admin" - kept as
+      /analytics/admin.
+
+ 3. RankingController                       /api/v1/analytics/rankings
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/rankings/batches/{intakeYear}
+                                              A,L,S   Full batch ranking       (S)
+ GET  /api/v1/analytics/rankings/batches/{intakeYear}/top
+                                              A,L,S   Batch top performers      (S)
+ GET  /api/v1/analytics/rankings/batches/{intakeYear}/streams/{stream}/top
+                                              A,L,S   Top of Computer Science /
+                                                      Electronics stream        (N)
+ POST /api/v1/analytics/rankings/batches/{intakeYear}/generate
+                                              A       (Re)generate and store
+                                                      ranking records           (S)
+ GET  /api/v1/analytics/rankings/my           S       My rank in my batch       (N)
+
+ 4. DeansListController                     /api/v1/analytics/deans-list
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/deans-list            A,L,S   Dean's List
+                                                      (?academicYearId=&year=)  (S)
+ POST /api/v1/analytics/deans-list/generate   A       Generate year-wise list   (S)
+ GET  /api/v1/analytics/deans-list/{academicYearId}/excluded
+                                              A       Students excluded and the
+                                                      reason (repeat/disciplinary)(S)
+ GET  /api/v1/analytics/deans-list/my         S       Am I on a Dean's List?    (N)
+ (C)  Original sample crossed out "rankings/" prefix; final prefix is
+      /analytics/deans-list.
+
+ 5. TranscriptController                    /api/v1/analytics
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/students/{studentId}/transcript
+                                              S,A     Transcript preview (JSON) (S)
+ GET  /api/v1/analytics/students/{studentId}/transcript/pdf
+                                              S,A     Download transcript PDF   (S)
+ POST /api/v1/analytics/students/{studentId}/transcript/generate
+                                              A       Issue official transcript
+                                                      (stores record + number)  (N)
+ GET  /api/v1/analytics/transcripts/{transcriptNo}/verify
+                                              [PUBLIC] Verify authenticity      (S)
+ GET  /api/v1/analytics/reports/history       A       Report generation history
+                                                      (transcripts, rankings,
+                                                      Dean's List)              (S)
+ (C)  The red note in your handwritten page said the two student transcript
+      routes "can be moved to StudentController.java". Decision: keep them in
+      TranscriptController (Member 4 owns transcript logic, avoids merge
+      conflicts with Member 1's StudentController). The URL stays under
+      /analytics/students/{studentId}/... If the team prefers, only the URL
+      mapping can later be exposed as /api/v1/students/{id}/transcript.
+
+ 6. LookupController                        /api/v1/analytics/lookups
+ ----------------------------------------------------------------------------
+ GET  /api/v1/analytics/lookups/grading-scale       S,L,A  Grade -> points     (C)
+ GET  /api/v1/analytics/lookups/batches             L,A    Intake years list   (S)
+ GET  /api/v1/analytics/lookups/academic-years      S,L,A  For dropdowns       (S)
+ GET  /api/v1/analytics/lookups/students            L,A    Lightweight student
+                                                           list for dropdowns  (S)
+ (C)  "/grading-scale" in the sample had no "lookups" segment; moved under
+      /lookups for consistency.
+
+ MEMBER 04 DATABASE TABLES (MySQL)
+   grading_scale, transcript_records, ranking_records, deans_list_records,
+   report_generation_history, performance_summaries (cached GPA / CGPA per
+   student-semester)
+
+
+################################################################################
+ CROSS-MODULE DEPENDENCIES (who calls whom)
+################################################################################
+  Member 1 (users/students/lecturers)  <- used by everyone (identity, roles)
+  Member 1 notifications               <- Member 2 (approvals, timetable),
+                                          Member 3 (publish), Member 4 (Dean's
+                                          List) call NotificationService
+  Member 2 registrations               -> Member 3 (registration-no check
+                                          when validating Excel)
+  Member 2 subjects/streams/credits    -> Member 3 (grade by subject),
+                                          Member 4 (GPA weighting, CS/Elec GPA)
+  Member 2 repeat applications         -> Member 4 (Dean's List exclusion)
+  Member 1 disciplinary records        -> Member 2 (eligibility hold),
+                                          Member 4 (Dean's List exclusion)
+  Member 3 published results           -> Member 4 (only PUBLISHED results
+                                          feed GPA, ranking, transcript)
+
+ Rule: modules talk through service interfaces (e.g. StudentLookupService),
+ never by touching another member's repository or table directly.
+
+
+################################################################################
+ ASSUMPTIONS / ITEMS TO CONFIRM WITH THE TEAM
+################################################################################
+ 1. Database is MySQL (Member 3 PDF mentioned MongoDB - converted to MySQL).
+ 2. Base URL standardised to /api/v1 for every module.
+ 3. Roles limited to STUDENT, LECTURER, ADMIN. Add SUPER_ADMIN / DEAN later
+    if the faculty needs them.
+ 4. Member 2 file was empty - all of its endpoints are proposed designs.
+ 5. Eligibility rules (attendance %, holds) are configurable; confirm the
+    faculty's real rules before coding. An attendance import endpoint can be
+    added to Member 2 if attendance is captured in the system.
+ 6. Grade scale and Dean's List cut-off GPA are stored in tables (not
+    hard-coded) so the faculty can adjust them.
+================================================================================

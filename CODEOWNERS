@@ -1,0 +1,28 @@
+# Replace the placeholder handles below with the team's GitHub usernames.
+# CODEOWNERS controls automatic review requests on pull requests.
+
+# Shared infrastructure (requires at least one reviewer)
+/sfis-backend/src/main/java/com/university/sfis/common/    @member01 @member02 @member03 @member04
+/sfis-backend/src/main/java/com/university/sfis/config/    @member01 @member02 @member03 @member04
+/sfis-backend/src/main/java/com/university/sfis/security/  @member01 @member02 @member03 @member04
+/sfis-backend/src/main/java/com/university/sfis/exception/ @member01 @member02 @member03 @member04
+/sfis-backend/pom.xml                                      @member01 @member02 @member03 @member04
+/docker-compose.yml                                        @member01 @member02 @member03 @member04
+
+# Member modules
+/sfis-backend/src/main/java/com/university/sfis/user/      @member01
+/sfis-backend/src/main/java/com/university/sfis/academic/  @member02
+/sfis-backend/src/main/java/com/university/sfis/result/    @member03
+/sfis-backend/src/main/java/com/university/sfis/analytics/ @member04
+
+# Migrations
+/sfis-backend/src/main/resources/db/migration/V1*_*.sql    @member01
+/sfis-backend/src/main/resources/db/migration/V2*_*.sql    @member02
+/sfis-backend/src/main/resources/db/migration/V3*_*.sql    @member03
+/sfis-backend/src/main/resources/db/migration/V4*_*.sql    @member04
+
+# Frontend pages by member
+/sfis-frontend/src/pages/member01/                         @member01
+/sfis-frontend/src/pages/member02/                         @member02
+/sfis-frontend/src/pages/member03/                         @member03
+/sfis-frontend/src/pages/member04/                         @member04
