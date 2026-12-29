@@ -1,8 +1,22 @@
 package com.university.sfis.result.publication.service;
 
-/**
- * TODO(Member 03): define the service methods used by controllers and other modules.
- * Other modules must call this interface, never the implementation.
- */
+import com.university.sfis.result.publication.dto.ScheduleRequest;
+import com.university.sfis.result.publication.dto.ScheduleResponse;
+import java.util.List;
+
 public interface ResultPublicationService {
+
+    ScheduleResponse schedule(Long submissionId, ScheduleRequest request);
+
+    ScheduleResponse reschedule(Long submissionId, ScheduleRequest request);
+
+    void cancel(Long submissionId);
+
+    ScheduleResponse publishNow(Long submissionId);
+
+    List<ScheduleResponse> schedules();
+
+    void publishDueSchedules();
+
+    void publishScheduled(Long scheduleId);
 }

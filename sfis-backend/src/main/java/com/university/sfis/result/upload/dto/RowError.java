@@ -1,7 +1,14 @@
 package com.university.sfis.result.upload.dto;
 
-/**
- * TODO(Member 03): define the request/response fields and validation annotations.
- */
-public class RowError {
+public record RowError(
+        int excelRowNumber,
+        String registrationNumber,
+        Severity severity,
+        String message) {
+
+    public enum Severity {
+        ERROR,
+        WARNING,
+        INFO
+    }
 }

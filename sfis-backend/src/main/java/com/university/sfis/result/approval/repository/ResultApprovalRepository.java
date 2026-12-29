@@ -1,7 +1,14 @@
 package com.university.sfis.result.approval.repository;
 
-/**
- * TODO(Member 03): extend JpaRepository<Entity, Long> once the entity is mapped.
- */
-public interface ResultApprovalRepository {
+import com.university.sfis.result.approval.entity.ResultApproval;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ResultApprovalRepository extends JpaRepository<ResultApproval, Long> {
+
+    List<ResultApproval> findAllBySubmissionIdOrderByDecisionAtDesc(Long submissionId);
+
+    List<ResultApproval> findTop50ByOrderByDecisionAtDesc();
+
+    boolean existsBySubmissionId(Long submissionId);
 }

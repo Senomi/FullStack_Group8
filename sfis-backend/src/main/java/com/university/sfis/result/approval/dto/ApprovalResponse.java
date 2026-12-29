@@ -1,7 +1,13 @@
 package com.university.sfis.result.approval.dto;
 
-/**
- * TODO(Member 03): define the request/response fields and validation annotations.
- */
-public class ApprovalResponse {
+import com.university.sfis.result.approval.entity.ApprovalDecision;
+import java.time.LocalDateTime;
+
+public record ApprovalResponse(
+        Long id,
+        Long submissionId,
+        Long administratorUserId,
+        ApprovalDecision decision,
+        String comment,
+        LocalDateTime decisionAt) {
 }

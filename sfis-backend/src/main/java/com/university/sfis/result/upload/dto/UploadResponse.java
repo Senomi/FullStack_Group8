@@ -1,7 +1,11 @@
 package com.university.sfis.result.upload.dto;
 
-/**
- * TODO(Member 03): define the request/response fields and validation annotations.
- */
-public class UploadResponse {
+import com.university.sfis.result.upload.entity.UploadStatus;
+
+public record UploadResponse(
+        Long uploadId,
+        UploadStatus status,
+        int totalRows,
+        int validRows,
+        int invalidRows) {
 }

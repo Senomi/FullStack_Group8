@@ -1,7 +1,8 @@
 package com.university.sfis.result.approval.dto;
 
-/**
- * TODO(Member 03): define the request/response fields and validation annotations.
- */
-public class RejectionRequest {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record RejectionRequest(
+        @NotBlank @Size(min = 5, max = 1000) String reason) {
 }

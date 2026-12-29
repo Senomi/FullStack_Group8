@@ -277,10 +277,14 @@
  POST   /api/v1/results/upload                 L       Upload Excel (multipart);
                                                        Apache POI extraction   (S)
  GET    /api/v1/results/uploads/{uploadId}     L       Preview parsed rows     (N)
+ GET    /api/v1/results/uploads/{uploadId}/errors
+                                               L       Validation errors      (N)
  POST   /api/v1/results/validate               L       Validate marks, grades,
                                                        duplicates, reg. numbers(S)
  DELETE /api/v1/results/uploads/{uploadId}     L       Discard unsubmitted
                                                        upload                  (N)
+ GET    /api/v1/results/lecturer/dashboard     L       Lecturer summary and
+                                                       recent submissions      (N)
 
  2. ResultSubmissionController                       /api/v1/results
  ----------------------------------------------------------------------------
@@ -288,18 +292,27 @@
                                                        for admin approval      (S)
  GET    /api/v1/results/submissions            L       My submission history   (S)
  GET    /api/v1/results/submissions/{id}       L       Submission detail + rows(N)
+ GET    /api/v1/results/submissions/{id}/history
+                                               L       Status history          (N)
+ GET    /api/v1/results/submissions/{id}/feedback
+                                               L       Approval/rejection
+                                                       feedback                (N)
  POST   /api/v1/results/submissions/{id}/resubmit
                                                L       Fix & resubmit a
                                                        rejected submission     (N)
 
  3. ResultApprovalController                         /api/v1/admin/results
  ----------------------------------------------------------------------------
+ GET    /api/v1/admin/results/dashboard        A       Administrator summary   (N)
  GET    /api/v1/admin/results/pending          A       Pending submissions     (S)
  GET    /api/v1/admin/results/{id}             A       Review submission rows  (N)
+ GET    /api/v1/admin/results/{id}/file        A       Download uploaded file (N)
  POST   /api/v1/admin/results/{id}/approve     A       Approve                 (S)
  POST   /api/v1/admin/results/{id}/reject      A       Reject with reason      (S)
  GET    /api/v1/admin/results/approved         A       Approved, awaiting
                                                        publication             (N)
+ GET    /api/v1/admin/results/approvals/history
+                                               A       Decision history        (N)
 
  4. ResultPublicationController                      /api/v1/admin/results
  ----------------------------------------------------------------------------
@@ -318,6 +331,9 @@
  GET    /api/v1/student/results                S       My published results
                                                        (filter semesterId)     (S)
  GET    /api/v1/student/results/{semesterId}   S       Results of one semester (N)
+ GET    /api/v1/student/results/records/{id}  S       One of my results        (N)
+ GET    /api/v1/student/results/academic-years
+                                               S       Available result years   (N)
 
  6. ResultRevisionController                         /api/v1/admin/results
  ----------------------------------------------------------------------------
@@ -329,9 +345,17 @@
  MEMBER 03 DATABASE TABLES (MySQL)
    examination_results, result_uploads, result_upload_rows,
    result_submissions, result_approvals, publication_schedules,
-   result_revisions
+   result_revisions, result_submission_history, result_audit_logs
    (NOTE: your Member 3 PDF listed MongoDB collections; they are converted to
     MySQL tables because the project uses MySQL.)
+
+ Result integration contracts
+   ResultReferenceData must be implemented by the student and academic modules
+   to verify lecturer/course access, student eligibility/registration, and
+   authenticated student identity. GradeScaleProvider must connect to the
+   university-approved versioned grade-scale configuration. These policies
+   are not guessed or seeded by the results module. ResultWorkflowEvent is
+   published for the shared notification module to consume.
 
 
 ################################################################################

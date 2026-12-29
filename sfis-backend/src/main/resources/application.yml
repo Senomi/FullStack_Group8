@@ -36,6 +36,11 @@ app:
     admin-name: ${APP_SEED_ADMIN_NAME:System Administrator}
   eligibility:
     min-attendance: 80
+  results:
+    maximum-mark: 100
+    decimal-places: 2
+    maximum-rows: 10000
+    scheduler-delay-ms: 60000
   deans-list:
     min-gpa: 3.70
 

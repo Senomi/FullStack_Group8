@@ -1,8 +1,12 @@
 package com.university.sfis.result.revision.service;
 
-/**
- * TODO(Member 03): define the service methods used by controllers and other modules.
- * Other modules must call this interface, never the implementation.
- */
+import com.university.sfis.result.revision.dto.ReviseRequest;
+import com.university.sfis.result.revision.dto.RevisionResponse;
+import java.util.List;
+
 public interface ResultRevisionService {
+
+    List<RevisionResponse> historyForSubmission(Long submissionId);
+
+    RevisionResponse revise(Long resultId, ReviseRequest request);
 }

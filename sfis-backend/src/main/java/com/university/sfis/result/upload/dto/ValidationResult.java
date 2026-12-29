@@ -1,7 +1,14 @@
 package com.university.sfis.result.upload.dto;
 
-/**
- * TODO(Member 03): define the request/response fields and validation annotations.
- */
-public class ValidationResult {
+import java.util.List;
+
+public record ValidationResult(
+        Long uploadId,
+        int totalRows,
+        int validRows,
+        int invalidRows,
+        int duplicateRows,
+        boolean submissionAllowed,
+        List<PreviewRow> rows,
+        List<RowError> errors) {
 }
